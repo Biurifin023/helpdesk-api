@@ -1,7 +1,10 @@
 import { Router } from "express";
 import prisma from "../lib/prisma.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
-import { createTicketSchema } from "../validations/tickets.js";
+import {
+  createTicketSchema,
+  addTicketAdditionalServiceSchema,
+} from "../validations/tickets.js";
 
 const router = Router();
 
@@ -32,6 +35,22 @@ const ticketInclude = {
       avatarUrl: true,
     },
   },
+  additionalServices: {
+    select: {
+      id: true,
+      price: true,
+      createdAt: true,
+      service: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          active: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  },
 };
 
 function publicTicket(ticket) {
@@ -49,6 +68,17 @@ function publicTicket(ticket) {
       : null,
     client: ticket.client,
     technician: ticket.technician,
+    additionalServices: (ticket.additionalServices ?? []).map((item) => ({
+      id: item.id,
+      price: Number(item.price),
+      createdAt: item.createdAt,
+      service: item.service
+        ? {
+            ...item.service,
+            price: Number(item.service.price),
+          }
+        : null,
+    })),
     createdAt: ticket.createdAt,
     updatedAt: ticket.updatedAt,
   };
@@ -73,6 +103,20 @@ router.get(
     }
   }
 );
+
+router.get("/all", authRequired, requireRole("ADMIN"), async (_req, res) => {
+  try {
+    const tickets = await prisma.ticket.findMany({
+      include: ticketInclude,
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({ tickets: tickets.map(publicTicket) });
+  } catch (error) {
+    console.error("list all tickets error:", error);
+    return res.status(500).json({ message: "Erro ao listar todos os chamados" });
+  }
+});
 
 router.get("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
   try {
@@ -137,5 +181,74 @@ router.post("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
     return res.status(500).json({ message: "Erro ao criar chamado" });
   }
 });
+
+router.post(
+  "/:id/additional-services",
+  authRequired,
+  requireRole("TECNICO"),
+  async (req, res) => {
+    const parsed = addTicketAdditionalServiceSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Dados inválidos",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { id } = req.params;
+    const { serviceId } = parsed.data;
+
+    try {
+      const ticket = await prisma.ticket.findUnique({ where: { id } });
+      if (!ticket) {
+        return res.status(404).json({ message: "Chamado não encontrado" });
+      }
+
+      if (ticket.technicianId !== req.user.sub) {
+        return res.status(403).json({
+          message: "Só o técnico atribuído pode adicionar serviços",
+        });
+      }
+
+      if (ticket.status === "DONE") {
+        return res.status(400).json({
+          message: "Não é possível adicionar serviços a um chamado encerrado",
+        });
+      }
+
+      const service = await prisma.service.findUnique({ where: { id: serviceId } });
+      if (!service) {
+        return res.status(404).json({ message: "Serviço não encontrado" });
+      }
+      if (!service.active) {
+        return res.status(400).json({ message: "Serviço está desativado" });
+      }
+
+      const updatedTicket = await prisma.$transaction(async (tx) => {
+        await tx.ticketAdditionalService.create({
+          data: {
+            ticketId: id,
+            serviceId,
+            price: service.price,
+          },
+        });
+
+        return tx.ticket.update({
+          where: { id },
+          data: {
+            price: Number(ticket.price) + Number(service.price),
+          },
+          include: ticketInclude,
+        });
+      });
+
+      return res.status(201).json({ ticket: publicTicket(updatedTicket) });
+    } catch (error) {
+      console.error("add ticket additional service error:", error);
+      return res.status(500).json({ message: "Erro ao adicionar serviço ao chamado" });
+    }
+  }
+);
 
 export default router;

@@ -66,32 +66,47 @@ model DefaultAvailability {
 }
 
 model Service {
-  id        String   @id @default(cuid())
-  name      String
-  price     Decimal  @db.Decimal(10, 2)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  tickets   Ticket[]
+  id                  String                    @id @default(cuid())
+  name                String
+  price               Decimal                   @db.Decimal(10, 2)
+  active              Boolean                   @default(true)
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+  tickets             Ticket[]
+  additionalOnTickets TicketAdditionalService[]
 }
 
 model Ticket {
-  id           String       @id @default(cuid())
-  title        String
-  description  String
-  status       TicketStatus @default(OPEN)
-  price        Decimal      @db.Decimal(10, 2)
-  serviceId    String
-  service      Service      @relation(fields: [serviceId], references: [id])
-  clientId     String
-  client       User         @relation("ClientTickets", fields: [clientId], references: [id])
-  technicianId String?
-  technician   User?        @relation("TechnicianTickets", fields: [technicianId], references: [id])
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id                  String                    @id @default(cuid())
+  title               String
+  description         String
+  status              TicketStatus              @default(OPEN)
+  price               Decimal                   @db.Decimal(10, 2)
+  serviceId           String
+  service             Service                   @relation(fields: [serviceId], references: [id])
+  clientId            String
+  client              User                      @relation("ClientTickets", fields: [clientId], references: [id])
+  technicianId        String?
+  technician          User?                     @relation("TechnicianTickets", fields: [technicianId], references: [id])
+  additionalServices  TicketAdditionalService[]
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
 
   @@index([clientId])
   @@index([technicianId])
   @@index([serviceId])
   @@index([status])
+}
+
+model TicketAdditionalService {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id])
+  price     Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+  @@index([serviceId])
 }

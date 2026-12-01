@@ -12,3 +12,7 @@ export const createTicketSchema = z.object({
   serviceId: z.string().min(1, "Serviço é obrigatório"),
   technicianId: z.string().min(1, "Técnico é obrigatório"),
 });
+
+export const addTicketAdditionalServiceSchema = z.object({
+  serviceId: z.string().min(1, "Serviço é obrigatório"),
+});
