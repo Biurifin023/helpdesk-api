@@ -26,7 +26,7 @@ router.post("/register", async (req, res) => {
     });
   }
 
-  const { name, email, password, role } = parsed.data;
+  const { name, email, password } = parsed.data;
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -36,8 +36,9 @@ router.post("/register", async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { name, email, passwordHash, role },
+      data: { name, email, passwordHash, role: "CLIENTE" },
     });
+
 
     const token = signToken({
       sub: user.id,

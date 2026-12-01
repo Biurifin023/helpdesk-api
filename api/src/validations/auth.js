@@ -13,7 +13,6 @@ export const registerSchema = z.object({
     .string()
     .min(1, "Senha é obrigatória")
     .min(6, "Mínimo de 6 caracteres"),
-  role: z.enum(["ADMIN", "TECNICO", "CLIENTE"]).optional().default("CLIENTE"),
 });
 
 export const loginSchema = z.object({
@@ -25,4 +24,20 @@ export const loginSchema = z.object({
     .string()
     .min(1, "Senha é obrigatória")
     .min(6, "Mínimo de 6 caracteres"),
+});
+
+export const createUserSchema = z.object({
+  name: z
+    .string()
+    .min(1, "Nome é obrigatório")
+    .min(3, "Nome deve ter pelo menos 3 caracteres"),
+  email: z
+    .string()
+    .min(1, "E-mail é obrigatório")
+    .email("E-mail inválido"),
+  password: z
+    .string()
+    .min(1, "Senha é obrigatória")
+    .min(6, "Mínimo de 6 caracteres"),
+  role: z.enum(["ADMIN", "TECNICO", "CLIENTE"]).default("CLIENTE"),
 });

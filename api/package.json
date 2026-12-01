@@ -9,9 +9,14 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
+    "prisma:seed": "node prisma/seed.js",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
+
   "keywords": [],
   "author": "Vitor Luiz",
   "license": "ISC",
