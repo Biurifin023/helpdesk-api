@@ -39,6 +39,20 @@ async function main() {
     });
     console.log("Horários padrão criados: Seg–Sex 08:00–12:00 e 14:00–18:00");
   }
+
+  const servicesCount = await prisma.service.count();
+  if (servicesCount === 0) {
+    await prisma.service.createMany({
+      data: [
+        { name: "Instalação de software", price: 180.0, active: true },
+        { name: "Manutenção de hardware", price: 120.0, active: true },
+        { name: "Suporte de rede", price: 150.0, active: true },
+        { name: "Recuperação de dados", price: 250.0, active: true },
+        { name: "Configuração de e-mail", price: 80.0, active: false },
+      ],
+    });
+    console.log("Serviços iniciais criados");
+  }
 }
 
 main()
