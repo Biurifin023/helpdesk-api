@@ -142,4 +142,30 @@ router.patch("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
   }
 });
 
+router.delete("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      return res.status(404).json({ message: "Usuário não encontrado" });
+    }
+
+    if (user.role !== "ADMIN") {
+      return res.status(400).json({ message: "Este endpoint remove apenas admins" });
+    }
+
+    if (req.user.sub === id) {
+      return res.status(400).json({ message: "Você não pode remover a própria conta" });
+    }
+
+    await prisma.user.delete({ where: { id } });
+
+    return res.status(200).json({ message: "Admin removido" });
+  } catch (error) {
+    console.error("delete admin error:", error);
+    return res.status(500).json({ message: "Erro ao remover admin" });
+  }
+});
+
 export default router;
