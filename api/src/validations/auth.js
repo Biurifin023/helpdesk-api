@@ -90,3 +90,28 @@ export const changePasswordSchema = z.object({
     .min(1, "Senha é obrigatória")
     .min(6, "Mínimo de 6 caracteres"),
 });
+
+const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const availabilitySlotSchema = z
+  .object({
+    weekDay: z.enum(["SEG", "TER", "QUA", "QUI", "SEX", "SAB", "DOM"]),
+    startTime: z
+      .string()
+      .regex(timeRegex, "Horário inválido (use HH:mm)"),
+    endTime: z
+      .string()
+      .regex(timeRegex, "Horário inválido (use HH:mm)"),
+  })
+  .refine(
+    (slot) => {
+      const [startH, startM] = slot.startTime.split(":").map(Number);
+      const [endH, endM] = slot.endTime.split(":").map(Number);
+      return endH * 60 + endM > startH * 60 + startM;
+    },
+    { message: "endTime deve ser depois de startTime" }
+  );
+
+export const updateAvailabilitySchema = z.object({
+  slots: z.array(availabilitySlotSchema),
+});

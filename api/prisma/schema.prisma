@@ -13,12 +13,36 @@ enum Role {
   CLIENTE
 }
 
+enum WeekDay {
+  SEG
+  TER
+  QUA
+  QUI
+  SEX
+  SAB
+  DOM
+}
+
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(CLIENTE)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String                    @id @default(cuid())
+  name           String
+  email          String                    @unique
+  passwordHash   String
+  role           Role                      @default(CLIENTE)
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  availabilities TechnicianAvailability[]
+}
+
+model TechnicianAvailability {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekDay   WeekDay
+  startTime String
+  endTime   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

@@ -8,6 +8,7 @@ import {
   createTechnicianSchema,
   updateTechnicianSchema,
   changePasswordSchema,
+  updateAvailabilitySchema,
 } from "../validations/auth.js";
 
 const router = Router();
@@ -20,6 +21,33 @@ const userPublicSelect = {
   createdAt: true,
   updatedAt: true,
 };
+
+const availabilitySelect = {
+  id: true,
+  weekDay: true,
+  startTime: true,
+  endTime: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+const weekDayOrder = {
+  SEG: 1,
+  TER: 2,
+  QUA: 3,
+  QUI: 4,
+  SEX: 5,
+  SAB: 6,
+  DOM: 7,
+};
+
+function sortAvailability(slots) {
+  return [...slots].sort((a, b) => {
+    const dayDiff = weekDayOrder[a.weekDay] - weekDayOrder[b.weekDay];
+    if (dayDiff !== 0) return dayDiff;
+    return a.startTime.localeCompare(b.startTime);
+  });
+}
 
 router.get("/admins", authRequired, requireRole("ADMIN"), async (_req, res) => {
   try {
@@ -121,6 +149,98 @@ router.patch(
     } catch (error) {
       console.error("change technician password error:", error);
       return res.status(500).json({ message: "Erro ao alterar senha do técnico" });
+    }
+  }
+);
+
+router.get(
+  "/technicians/:id/availability",
+  authRequired,
+  requireRole("ADMIN"),
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "TECNICO") {
+        return res.status(400).json({
+          message: "Disponibilidade existe apenas para técnicos",
+        });
+      }
+
+      const slots = await prisma.technicianAvailability.findMany({
+        where: { userId: id },
+        select: availabilitySelect,
+      });
+
+      return res.json({ availability: sortAvailability(slots) });
+    } catch (error) {
+      console.error("get technician availability error:", error);
+      return res.status(500).json({ message: "Erro ao buscar disponibilidade" });
+    }
+  }
+);
+
+router.put(
+  "/technicians/:id/availability",
+  authRequired,
+  requireRole("ADMIN"),
+  async (req, res) => {
+    const parsed = updateAvailabilitySchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Dados inválidos",
+        errors: parsed.error.flatten().fieldErrors,
+        formErrors: parsed.error.flatten().formErrors,
+      });
+    }
+
+    const { id } = req.params;
+    const { slots } = parsed.data;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "TECNICO") {
+        return res.status(400).json({
+          message: "Este endpoint define disponibilidade apenas de técnicos",
+        });
+      }
+
+      const availability = await prisma.$transaction(async (tx) => {
+        await tx.technicianAvailability.deleteMany({ where: { userId: id } });
+
+        if (slots.length === 0) {
+          return [];
+        }
+
+        await tx.technicianAvailability.createMany({
+          data: slots.map((slot) => ({
+            userId: id,
+            weekDay: slot.weekDay,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+          })),
+        });
+
+        return tx.technicianAvailability.findMany({
+          where: { userId: id },
+          select: availabilitySelect,
+        });
+      });
+
+      return res.json({ availability: sortAvailability(availability) });
+    } catch (error) {
+      console.error("update technician availability error:", error);
+      return res.status(500).json({ message: "Erro ao atualizar disponibilidade" });
     }
   }
 );
