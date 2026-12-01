@@ -5,4 +5,6 @@ node_modules/
 !.env.example
 uploads/technicians/*
 !uploads/technicians/.gitkeep
+uploads/clients/*
+!uploads/clients/.gitkeep
 
