@@ -1,7 +1,13 @@
 import { Router } from "express";
+import fs from "node:fs/promises";
+import path from "node:path";
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import {
+  uploadTechnicianAvatar,
+  handleUploadError,
+} from "../middlewares/upload.js";
 import {
   createUserSchema,
   updateUserSchema,
@@ -18,9 +24,26 @@ const userPublicSelect = {
   name: true,
   email: true,
   role: true,
+  avatarUrl: true,
   createdAt: true,
   updatedAt: true,
 };
+
+async function removeLocalAvatar(avatarUrl) {
+  if (!avatarUrl?.startsWith("/uploads/technicians/")) return;
+
+  const absolutePath = path.resolve(
+    "uploads",
+    "technicians",
+    path.basename(avatarUrl),
+  );
+
+  try {
+    await fs.unlink(absolutePath);
+  } catch {
+    // Arquivo antigo pode já ter sido removido
+  }
+}
 
 const availabilitySelect = {
   id: true,
@@ -149,6 +172,67 @@ router.patch(
     } catch (error) {
       console.error("change technician password error:", error);
       return res.status(500).json({ message: "Erro ao alterar senha do técnico" });
+    }
+  }
+);
+
+router.patch(
+  "/technicians/:id/avatar",
+  authRequired,
+  requireRole("ADMIN"),
+  (req, res, next) => {
+    uploadTechnicianAvatar(req, res, (error) => {
+      if (error) return handleUploadError(error, req, res, next);
+      return next();
+    });
+  },
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        if (req.file?.path) {
+          await fs.unlink(req.file.path).catch(() => {});
+        }
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "TECNICO") {
+        if (req.file?.path) {
+          await fs.unlink(req.file.path).catch(() => {});
+        }
+        return res.status(400).json({
+          message: "Este endpoint atualiza avatar apenas de técnicos",
+        });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({
+          message: "Envie o arquivo no campo avatar",
+        });
+      }
+
+      const avatarUrl = `/uploads/technicians/${req.file.filename}`;
+      const previousAvatarUrl = user.avatarUrl;
+
+      const updated = await prisma.user.update({
+        where: { id },
+        data: { avatarUrl },
+        select: userPublicSelect,
+      });
+
+      if (previousAvatarUrl && previousAvatarUrl !== avatarUrl) {
+        await removeLocalAvatar(previousAvatarUrl);
+      }
+
+      return res.json({ user: updated });
+    } catch (error) {
+      if (req.file?.path) {
+        await fs.unlink(req.file.path).catch(() => {});
+      }
+      console.error("upload technician avatar error:", error);
+      return res.status(500).json({ message: "Erro ao enviar avatar do técnico" });
     }
   }
 );
@@ -342,6 +426,7 @@ router.post("/", authRequired, requireRole("ADMIN"), async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       },

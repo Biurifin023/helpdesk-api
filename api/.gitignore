@@ -3,4 +3,6 @@ node_modules/
 *.log
 .DS_Store
 !.env.example
+uploads/technicians/*
+!uploads/technicians/.gitkeep
 

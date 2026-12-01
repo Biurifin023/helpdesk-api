@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.js";
@@ -10,6 +11,7 @@ const PORT = process.env.PORT || 3333;
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
+app.use("/uploads", express.static(path.resolve("uploads")));
 
 app.get("/health", (req, res) => {
   res.json({ ok: true, message: "API do HelpDesk no ar!" });

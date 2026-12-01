@@ -32,9 +32,12 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-Admin HelpDesk}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@email.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-123456}
+    volumes:
+      - helpdesk_uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   helpdesk_pgdata:
+  helpdesk_uploads:
