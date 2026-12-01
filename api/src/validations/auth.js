@@ -91,6 +91,22 @@ export const changePasswordSchema = z.object({
     .min(6, "Mínimo de 6 caracteres"),
 });
 
+export const changeOwnPasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Senha atual é obrigatória")
+      .min(6, "Mínimo de 6 caracteres"),
+    newPassword: z
+      .string()
+      .min(1, "Nova senha é obrigatória")
+      .min(6, "Mínimo de 6 caracteres"),
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: "A nova senha deve ser diferente da atual",
+    path: ["newPassword"],
+  });
+
 export const createClientSchema = z.object({
   name: z
     .string()
