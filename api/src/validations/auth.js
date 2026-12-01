@@ -41,3 +41,17 @@ export const createUserSchema = z.object({
     .min(6, "Mínimo de 6 caracteres"),
   role: z.enum(["ADMIN", "TECNICO", "CLIENTE"]).default("CLIENTE"),
 });
+
+export const updateUserSchema = z
+  .object({
+    name: z
+      .string()
+      .min(3, "Nome deve ter pelo menos 3 caracteres")
+      .optional(),
+    email: z.string().email("E-mail inválido").optional(),
+    password: z.string().min(6, "Mínimo de 6 caracteres").optional(),
+    role: z.enum(["ADMIN", "TECNICO", "CLIENTE"]).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Informe ao menos um campo para atualizar",
+  });

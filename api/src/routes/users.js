@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
-import { createUserSchema } from "../validations/auth.js";
+import { createUserSchema, updateUserSchema } from "../validations/auth.js";
 
 const router = Router();
 
@@ -12,6 +12,7 @@ const userPublicSelect = {
   email: true,
   role: true,
   createdAt: true,
+  updatedAt: true,
 };
 
 router.get("/admins", authRequired, requireRole("ADMIN"), async (_req, res) => {
@@ -73,11 +74,71 @@ router.post("/", authRequired, requireRole("ADMIN"), async (req, res) => {
         email: user.email,
         role: user.role,
         createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
       },
     });
   } catch (error) {
     console.error("create user error:", error);
     return res.status(500).json({ message: "Erro ao criar usuário" });
+  }
+});
+
+router.patch("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
+  const parsed = updateUserSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: "Dados inválidos",
+      errors: parsed.error.flatten().fieldErrors,
+      formErrors: parsed.error.flatten().formErrors,
+    });
+  }
+
+  const { id } = req.params;
+  const { name, email, password, role } = parsed.data;
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      return res.status(404).json({ message: "Usuário não encontrado" });
+    }
+
+    if (user.role !== "ADMIN") {
+      return res.status(400).json({ message: "Este endpoint edita apenas admins" });
+    }
+
+    if (email && email !== user.email) {
+      const emailTaken = await prisma.user.findUnique({ where: { email } });
+      if (emailTaken) {
+        return res.status(409).json({ message: "E-mail já cadastrado" });
+      }
+    }
+
+    // Impede rebaixar o próprio admin logado (evita se auto-bloquear)
+    if (role && role !== "ADMIN" && req.user.sub === id) {
+      return res.status(400).json({
+        message: "Você não pode remover o próprio perfil ADMIN",
+      });
+    }
+
+    const data = {};
+    if (name !== undefined) data.name = name;
+    if (email !== undefined) data.email = email;
+    if (role !== undefined) data.role = role;
+    if (password !== undefined) {
+      data.passwordHash = await bcrypt.hash(password, 10);
+    }
+
+    const updated = await prisma.user.update({
+      where: { id },
+      data,
+      select: userPublicSelect,
+    });
+
+    return res.json({ user: updated });
+  } catch (error) {
+    console.error("update admin error:", error);
+    return res.status(500).json({ message: "Erro ao atualizar admin" });
   }
 });
 
