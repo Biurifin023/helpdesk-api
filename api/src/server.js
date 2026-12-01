@@ -4,6 +4,7 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.js";
 import usersRoutes from "./routes/users.js";
+import availabilityRoutes from "./routes/availability.js";
 import { authRequired, requireRole } from "./middlewares/auth.js";
 
 const app = express();
@@ -19,6 +20,7 @@ app.get("/health", (req, res) => {
 
 app.use("/auth", authRoutes);
 app.use("/users", usersRoutes);
+app.use("/availability", availabilityRoutes);
 
 app.get(
   "/admin/ping",

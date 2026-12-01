@@ -47,3 +47,12 @@ model TechnicianAvailability {
 
   @@index([userId])
 }
+
+model DefaultAvailability {
+  id        String   @id @default(cuid())
+  weekDay   WeekDay
+  startTime String
+  endTime   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

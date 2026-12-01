@@ -3,6 +3,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
+import {
+  availabilitySelect,
+  sortAvailability,
+  applyDefaultsToTechnician,
+} from "../lib/availability.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
 import {
   uploadTechnicianAvatar,
@@ -43,33 +48,6 @@ async function removeLocalAvatar(avatarUrl) {
   } catch {
     // Arquivo antigo pode já ter sido removido
   }
-}
-
-const availabilitySelect = {
-  id: true,
-  weekDay: true,
-  startTime: true,
-  endTime: true,
-  createdAt: true,
-  updatedAt: true,
-};
-
-const weekDayOrder = {
-  SEG: 1,
-  TER: 2,
-  QUA: 3,
-  QUI: 4,
-  SEX: 5,
-  SAB: 6,
-  DOM: 7,
-};
-
-function sortAvailability(slots) {
-  return [...slots].sort((a, b) => {
-    const dayDiff = weekDayOrder[a.weekDay] - weekDayOrder[b.weekDay];
-    if (dayDiff !== 0) return dayDiff;
-    return a.startTime.localeCompare(b.startTime);
-  });
 }
 
 router.get("/admins", authRequired, requireRole("ADMIN"), async (_req, res) => {
@@ -121,12 +99,18 @@ router.post("/technicians", authRequired, requireRole("ADMIN"), async (req, res)
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
-      data: { name, email, passwordHash, role: "TECNICO" },
-      select: userPublicSelect,
+
+    const { user, availability } = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: { name, email, passwordHash, role: "TECNICO" },
+        select: userPublicSelect,
+      });
+
+      const slots = await applyDefaultsToTechnician(created.id, tx);
+      return { user: created, availability: slots };
     });
 
-    return res.status(201).json({ user });
+    return res.status(201).json({ user, availability });
   } catch (error) {
     console.error("create technician error:", error);
     return res.status(500).json({ message: "Erro ao criar técnico" });
@@ -265,6 +249,40 @@ router.get(
     } catch (error) {
       console.error("get technician availability error:", error);
       return res.status(500).json({ message: "Erro ao buscar disponibilidade" });
+    }
+  }
+);
+
+router.post(
+  "/technicians/:id/availability/apply-defaults",
+  authRequired,
+  requireRole("ADMIN"),
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "TECNICO") {
+        return res.status(400).json({
+          message: "Este endpoint aplica padrão apenas em técnicos",
+        });
+      }
+
+      const availability = await prisma.$transaction(async (tx) => {
+        return applyDefaultsToTechnician(id, tx);
+      });
+
+      return res.json({
+        message: "Horários padrão aplicados ao técnico",
+        availability,
+      });
+    } catch (error) {
+      console.error("apply default availability error:", error);
+      return res.status(500).json({ message: "Erro ao aplicar horários padrão" });
     }
   }
 );

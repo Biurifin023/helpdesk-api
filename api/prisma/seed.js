@@ -27,6 +27,18 @@ async function main() {
   });
 
   console.log(`Admin pronto: ${admin.email} (${admin.role})`);
+
+  const defaultsCount = await prisma.defaultAvailability.count();
+  if (defaultsCount === 0) {
+    const workDays = ["SEG", "TER", "QUA", "QUI", "SEX"];
+    await prisma.defaultAvailability.createMany({
+      data: workDays.flatMap((weekDay) => [
+        { weekDay, startTime: "08:00", endTime: "12:00" },
+        { weekDay, startTime: "14:00", endTime: "18:00" },
+      ]),
+    });
+    console.log("Horários padrão criados: Seg–Sex 08:00–12:00 e 14:00–18:00");
+  }
 }
 
 main()
