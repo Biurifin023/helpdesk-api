@@ -6,16 +6,33 @@ import { createUserSchema } from "../validations/auth.js";
 
 const router = Router();
 
+const userPublicSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  createdAt: true,
+};
+
+router.get("/admins", authRequired, requireRole("ADMIN"), async (_req, res) => {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: "ADMIN" },
+      select: userPublicSelect,
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({ admins });
+  } catch (error) {
+    console.error("list admins error:", error);
+    return res.status(500).json({ message: "Erro ao listar admins" });
+  }
+});
+
 router.get("/", authRequired, requireRole("ADMIN"), async (_req, res) => {
   try {
     const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
+      select: userPublicSelect,
       orderBy: { createdAt: "desc" },
     });
 
