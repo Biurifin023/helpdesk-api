@@ -2,12 +2,13 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.js";
+import usersRoutes from "./routes/users.js";
 import { authRequired, requireRole } from "./middlewares/auth.js";
 
 const app = express();
 const PORT = process.env.PORT || 3333;
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 
 app.get("/health", (req, res) => {
@@ -15,6 +16,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/auth", authRoutes);
+app.use("/users", usersRoutes);
 
 app.get(
   "/admin/ping",
@@ -24,6 +26,40 @@ app.get(
     res.json({
       ok: true,
       message: "Acesso admin liberado",
+      user: {
+        id: req.user.sub,
+        email: req.user.email,
+        role: req.user.role,
+      },
+    });
+  },
+);
+
+app.get(
+  "/tecnico/ping",
+  authRequired,
+  requireRole("TECNICO", "ADMIN"),
+  (req, res) => {
+    res.json({
+      ok: true,
+      message: "Acesso técnico liberado",
+      user: {
+        id: req.user.sub,
+        email: req.user.email,
+        role: req.user.role,
+      },
+    });
+  },
+);
+
+app.get(
+  "/cliente/ping",
+  authRequired,
+  requireRole("CLIENTE"),
+  (req, res) => {
+    res.json({
+      ok: true,
+      message: "Acesso cliente liberado",
       user: {
         id: req.user.sub,
         email: req.user.email,
