@@ -15,6 +15,8 @@ import {
   updateTechnicianSchema,
   changePasswordSchema,
   updateAvailabilitySchema,
+  createClientSchema,
+  updateClientSchema,
 } from "../validations/auth.js";
 
 const router = Router();
@@ -379,6 +381,136 @@ router.patch(
     } catch (error) {
       console.error("update technician error:", error);
       return res.status(500).json({ message: "Erro ao atualizar técnico" });
+    }
+  }
+);
+
+router.get("/clients", authRequired, requireRole("ADMIN"), async (_req, res) => {
+  try {
+    const clients = await prisma.user.findMany({
+      where: { role: "CLIENTE" },
+      select: userPublicSelect,
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({ clients });
+  } catch (error) {
+    console.error("list clients error:", error);
+    return res.status(500).json({ message: "Erro ao listar clientes" });
+  }
+});
+
+router.post("/clients", authRequired, requireRole("ADMIN"), async (req, res) => {
+  const parsed = createClientSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: "Dados inválidos",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  const { name, email, password } = parsed.data;
+
+  try {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.status(409).json({ message: "E-mail já cadastrado" });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+      data: { name, email, passwordHash, role: "CLIENTE" },
+      select: userPublicSelect,
+    });
+
+    return res.status(201).json({ user });
+  } catch (error) {
+    console.error("create client error:", error);
+    return res.status(500).json({ message: "Erro ao criar cliente" });
+  }
+});
+
+router.patch(
+  "/clients/:id",
+  authRequired,
+  requireRole("ADMIN"),
+  async (req, res) => {
+    const parsed = updateClientSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Dados inválidos",
+        errors: parsed.error.flatten().fieldErrors,
+        formErrors: parsed.error.flatten().formErrors,
+      });
+    }
+
+    const { id } = req.params;
+    const { name, email, password, role } = parsed.data;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "CLIENTE") {
+        return res.status(400).json({ message: "Este endpoint edita apenas clientes" });
+      }
+
+      if (email && email !== user.email) {
+        const emailTaken = await prisma.user.findUnique({ where: { email } });
+        if (emailTaken) {
+          return res.status(409).json({ message: "E-mail já cadastrado" });
+        }
+      }
+
+      const data = {};
+      if (name !== undefined) data.name = name;
+      if (email !== undefined) data.email = email;
+      if (role !== undefined) data.role = role;
+      if (password !== undefined) {
+        data.passwordHash = await bcrypt.hash(password, 10);
+      }
+
+      const updated = await prisma.user.update({
+        where: { id },
+        data,
+        select: userPublicSelect,
+      });
+
+      return res.json({ user: updated });
+    } catch (error) {
+      console.error("update client error:", error);
+      return res.status(500).json({ message: "Erro ao atualizar cliente" });
+    }
+  }
+);
+
+router.delete(
+  "/clients/:id",
+  authRequired,
+  requireRole("ADMIN"),
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "CLIENTE") {
+        return res.status(400).json({ message: "Este endpoint remove apenas clientes" });
+      }
+
+      await prisma.user.delete({ where: { id } });
+
+      return res.status(200).json({ message: "Cliente removido" });
+    } catch (error) {
+      console.error("delete client error:", error);
+      return res.status(500).json({ message: "Erro ao remover cliente" });
     }
   }
 );
