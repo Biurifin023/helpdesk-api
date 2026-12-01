@@ -54,6 +54,21 @@ function publicTicket(ticket) {
   };
 }
 
+router.get("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
+  try {
+    const tickets = await prisma.ticket.findMany({
+      where: { clientId: req.user.sub },
+      include: ticketInclude,
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.json({ tickets: tickets.map(publicTicket) });
+  } catch (error) {
+    console.error("list client tickets error:", error);
+    return res.status(500).json({ message: "Erro ao listar chamados" });
+  }
+});
+
 router.post("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
   const parsed = createTicketSchema.safeParse(req.body);
 
