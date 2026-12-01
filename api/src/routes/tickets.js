@@ -54,6 +54,26 @@ function publicTicket(ticket) {
   };
 }
 
+router.get(
+  "/assigned",
+  authRequired,
+  requireRole("TECNICO"),
+  async (req, res) => {
+    try {
+      const tickets = await prisma.ticket.findMany({
+        where: { technicianId: req.user.sub },
+        include: ticketInclude,
+        orderBy: { createdAt: "desc" },
+      });
+
+      return res.json({ tickets: tickets.map(publicTicket) });
+    } catch (error) {
+      console.error("list technician tickets error:", error);
+      return res.status(500).json({ message: "Erro ao listar chamados do técnico" });
+    }
+  }
+);
+
 router.get("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
   try {
     const tickets = await prisma.ticket.findMany({
