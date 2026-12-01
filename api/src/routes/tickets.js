@@ -1,0 +1,106 @@
+import { Router } from "express";
+import prisma from "../lib/prisma.js";
+import { authRequired, requireRole } from "../middlewares/auth.js";
+import { createTicketSchema } from "../validations/tickets.js";
+
+const router = Router();
+
+const ticketInclude = {
+  service: {
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      active: true,
+    },
+  },
+  client: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      avatarUrl: true,
+    },
+  },
+  technician: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      avatarUrl: true,
+    },
+  },
+};
+
+function publicTicket(ticket) {
+  return {
+    id: ticket.id,
+    title: ticket.title,
+    description: ticket.description,
+    status: ticket.status,
+    price: Number(ticket.price),
+    service: ticket.service
+      ? {
+          ...ticket.service,
+          price: Number(ticket.service.price),
+        }
+      : null,
+    client: ticket.client,
+    technician: ticket.technician,
+    createdAt: ticket.createdAt,
+    updatedAt: ticket.updatedAt,
+  };
+}
+
+router.post("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
+  const parsed = createTicketSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: "Dados inválidos",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  const { title, description, serviceId, technicianId } = parsed.data;
+  const clientId = req.user.sub;
+
+  try {
+    const service = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!service) {
+      return res.status(404).json({ message: "Serviço não encontrado" });
+    }
+    if (!service.active) {
+      return res.status(400).json({ message: "Serviço está desativado" });
+    }
+
+    const technician = await prisma.user.findUnique({
+      where: { id: technicianId },
+    });
+    if (!technician || technician.role !== "TECNICO") {
+      return res.status(400).json({ message: "Técnico inválido" });
+    }
+
+    const ticket = await prisma.ticket.create({
+      data: {
+        title,
+        description,
+        status: "OPEN",
+        price: service.price,
+        serviceId,
+        clientId,
+        technicianId,
+      },
+      include: ticketInclude,
+    });
+
+    return res.status(201).json({ ticket: publicTicket(ticket) });
+  } catch (error) {
+    console.error("create ticket error:", error);
+    return res.status(500).json({ message: "Erro ao criar chamado" });
+  }
+});
+
+export default router;

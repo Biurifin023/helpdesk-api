@@ -23,16 +23,24 @@ enum WeekDay {
   DOM
 }
 
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+}
+
 model User {
-  id             String                    @id @default(cuid())
-  name           String
-  email          String                    @unique
-  passwordHash   String
-  role           Role                      @default(CLIENTE)
-  avatarUrl      String?
-  createdAt      DateTime                  @default(now())
-  updatedAt      DateTime                  @updatedAt
-  availabilities TechnicianAvailability[]
+  id                   String                    @id @default(cuid())
+  name                 String
+  email                String                    @unique
+  passwordHash         String
+  role                 Role                      @default(CLIENTE)
+  avatarUrl            String?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+  availabilities       TechnicianAvailability[]
+  clientTickets        Ticket[]                  @relation("ClientTickets")
+  technicianTickets    Ticket[]                  @relation("TechnicianTickets")
 }
 
 model TechnicianAvailability {
@@ -64,4 +72,26 @@ model Service {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  tickets   Ticket[]
+}
+
+model Ticket {
+  id           String       @id @default(cuid())
+  title        String
+  description  String
+  status       TicketStatus @default(OPEN)
+  price        Decimal      @db.Decimal(10, 2)
+  serviceId    String
+  service      Service      @relation(fields: [serviceId], references: [id])
+  clientId     String
+  client       User         @relation("ClientTickets", fields: [clientId], references: [id])
+  technicianId String?
+  technician   User?        @relation("TechnicianTickets", fields: [technicianId], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([clientId])
+  @@index([technicianId])
+  @@index([serviceId])
+  @@index([status])
 }

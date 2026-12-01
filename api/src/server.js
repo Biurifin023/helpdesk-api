@@ -6,6 +6,7 @@ import authRoutes from "./routes/auth.js";
 import usersRoutes from "./routes/users.js";
 import availabilityRoutes from "./routes/availability.js";
 import servicesRoutes from "./routes/services.js";
+import ticketsRoutes from "./routes/tickets.js";
 import { authRequired, requireRole } from "./middlewares/auth.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.use("/auth", authRoutes);
 app.use("/users", usersRoutes);
 app.use("/availability", availabilityRoutes);
 app.use("/services", servicesRoutes);
+app.use("/tickets", ticketsRoutes);
 
 app.get(
   "/admin/ping",
