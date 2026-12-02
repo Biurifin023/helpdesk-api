@@ -85,7 +85,7 @@ model Ticket {
   serviceId           String
   service             Service                   @relation(fields: [serviceId], references: [id])
   clientId            String
-  client              User                      @relation("ClientTickets", fields: [clientId], references: [id])
+  client              User                      @relation("ClientTickets", fields: [clientId], references: [id], onDelete: Cascade)
   technicianId        String?
   technician          User?                     @relation("TechnicianTickets", fields: [technicianId], references: [id])
   additionalServices  TicketAdditionalService[]

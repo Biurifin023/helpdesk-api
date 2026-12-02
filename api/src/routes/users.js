@@ -593,9 +593,16 @@ router.delete(
         return res.status(400).json({ message: "Este endpoint remove apenas clientes" });
       }
 
-      await prisma.user.delete({ where: { id } });
+      const deletedTickets = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.ticket.deleteMany({ where: { clientId: id } });
+        await tx.user.delete({ where: { id } });
+        return count;
+      });
 
-      return res.status(200).json({ message: "Cliente removido" });
+      return res.status(200).json({
+        message: "Cliente removido",
+        deletedTickets,
+      });
     } catch (error) {
       console.error("delete client error:", error);
       return res.status(500).json({ message: "Erro ao remover cliente" });
