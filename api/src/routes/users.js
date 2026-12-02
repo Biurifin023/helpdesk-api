@@ -37,6 +37,15 @@ const userPublicSelect = {
   updatedAt: true,
 };
 
+function rejectTechnicianClientChange(req, res, next) {
+  if (req.user.role === "TECNICO") {
+    return res.status(403).json({
+      message: "Técnico não pode alterar contas de clientes",
+    });
+  }
+  return next();
+}
+
 async function removeLocalAvatar(avatarUrl) {
   const match = avatarUrl?.match(/^\/uploads\/(technicians|clients)\/([^/]+)$/);
   if (!match) return;
@@ -450,6 +459,7 @@ router.post("/clients", authRequired, requireRole("ADMIN"), async (req, res) => 
 router.patch(
   "/clients/:id/avatar",
   authRequired,
+  rejectTechnicianClientChange,
   requireRole("ADMIN"),
   (req, res, next) => {
     uploadClientAvatar(req, res, (error) => {
@@ -511,6 +521,7 @@ router.patch(
 router.patch(
   "/clients/:id",
   authRequired,
+  rejectTechnicianClientChange,
   requireRole("ADMIN"),
   async (req, res) => {
     const parsed = updateClientSchema.safeParse(req.body);
