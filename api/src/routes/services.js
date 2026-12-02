@@ -21,18 +21,24 @@ function publicService(service) {
   };
 }
 
-router.get("/", authRequired, requireRole("ADMIN"), async (_req, res) => {
-  try {
-    const services = await prisma.service.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+router.get(
+  "/",
+  authRequired,
+  requireRole("ADMIN", "TECNICO", "CLIENTE"),
+  async (req, res) => {
+    try {
+      const services = await prisma.service.findMany({
+        where: req.user.role === "ADMIN" ? undefined : { active: true },
+        orderBy: { createdAt: "desc" },
+      });
 
-    return res.json({ services: services.map(publicService) });
-  } catch (error) {
-    console.error("list services error:", error);
-    return res.status(500).json({ message: "Erro ao listar serviços" });
+      return res.json({ services: services.map(publicService) });
+    } catch (error) {
+      console.error("list services error:", error);
+      return res.status(500).json({ message: "Erro ao listar serviços" });
+    }
   }
-});
+);
 
 router.post(
   "/",

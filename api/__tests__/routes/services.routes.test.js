@@ -47,7 +47,18 @@ describe("Endpoints de Serviços", () => {
     });
   });
 
-  it("bloqueia cliente na listagem de serviços", async () => {
+  it("lista só serviços ativos para o cliente", async () => {
+    prisma.service.findMany.mockResolvedValue([
+      {
+        id: "svc_1",
+        name: "Instalação",
+        price: 180,
+        active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ]);
+
     const token = signToken({
       sub: "cli_1",
       email: "cliente@email.com",
@@ -58,7 +69,10 @@ describe("Endpoints de Serviços", () => {
       .get("/services")
       .set(authHeader(token));
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(prisma.service.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { active: true } })
+    );
   });
 
   it("cria serviço", async () => {

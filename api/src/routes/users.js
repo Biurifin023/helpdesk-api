@@ -76,20 +76,25 @@ router.get("/admins", authRequired, requireRole("ADMIN"), async (_req, res) => {
   }
 });
 
-router.get("/technicians", authRequired, requireRole("ADMIN"), async (_req, res) => {
-  try {
-    const technicians = await prisma.user.findMany({
-      where: { role: "TECNICO" },
-      select: userPublicSelect,
-      orderBy: { createdAt: "desc" },
-    });
+router.get(
+  "/technicians",
+  authRequired,
+  requireRole("ADMIN", "CLIENTE"),
+  async (_req, res) => {
+    try {
+      const technicians = await prisma.user.findMany({
+        where: { role: "TECNICO" },
+        select: userPublicSelect,
+        orderBy: { createdAt: "desc" },
+      });
 
-    return res.json({ technicians });
-  } catch (error) {
-    console.error("list technicians error:", error);
-    return res.status(500).json({ message: "Erro ao listar técnicos" });
+      return res.json({ technicians });
+    } catch (error) {
+      console.error("list technicians error:", error);
+      return res.status(500).json({ message: "Erro ao listar técnicos" });
+    }
   }
-});
+);
 
 router.post(
   "/technicians",
