@@ -1,6 +1,8 @@
 import { Router } from "express";
 import prisma from "../lib/prisma.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import { validateBody, validateParams } from "../middlewares/validate.js";
+import { idParamSchema } from "../validations/common.js";
 import {
   createTicketSchema,
   addTicketAdditionalServiceSchema,
@@ -172,6 +174,7 @@ router.get(
   "/:id",
   authRequired,
   requireRole("ADMIN", "TECNICO", "CLIENTE"),
+  validateParams(idParamSchema),
   async (req, res) => {
     const where = ticketVisibilityWhere(req.user);
     if (!where) {
@@ -201,17 +204,9 @@ router.post(
   authRequired,
   rejectTechnicianTicketCreate,
   requireRole("CLIENTE"),
+  validateBody(createTicketSchema),
   async (req, res) => {
-    const parsed = createTicketSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-      });
-    }
-
-    const { title, description, serviceId, technicianId } = parsed.data;
+    const { title, description, serviceId, technicianId } = req.body;
     const clientId = req.user.sub;
 
     try {
@@ -255,18 +250,11 @@ router.post(
   "/:id/additional-services",
   authRequired,
   requireRole("TECNICO"),
+  validateParams(idParamSchema),
+  validateBody(addTicketAdditionalServiceSchema),
   async (req, res) => {
-    const parsed = addTicketAdditionalServiceSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { serviceId } = parsed.data;
+    const { serviceId } = req.body;
 
     try {
       const ticket = await prisma.ticket.findUnique({ where: { id } });
@@ -324,18 +312,11 @@ router.patch(
   "/:id/status",
   authRequired,
   requireRole("TECNICO", "ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateTicketStatusSchema),
   async (req, res) => {
-    const parsed = updateTicketStatusSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { status } = parsed.data;
+    const { status } = req.body;
 
     try {
       const ticket = await prisma.ticket.findUnique({ where: { id } });
@@ -370,18 +351,21 @@ router.patch(
 router.put(
   "/:id",
   authRequired,
+  validateParams(idParamSchema),
   rejectClientTicketChange("Cliente não pode editar um chamado após a criação")
 );
 
 router.patch(
   "/:id",
   authRequired,
+  validateParams(idParamSchema),
   rejectClientTicketChange("Cliente não pode editar um chamado após a criação")
 );
 
 router.delete(
   "/:id",
   authRequired,
+  validateParams(idParamSchema),
   rejectClientTicketChange("Cliente não pode excluir um chamado após a criação")
 );
 

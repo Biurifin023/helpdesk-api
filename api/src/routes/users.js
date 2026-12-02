@@ -9,11 +9,13 @@ import {
   applyDefaultsToTechnician,
 } from "../lib/availability.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import { validateBody, validateParams } from "../middlewares/validate.js";
 import {
   uploadTechnicianAvatar,
   uploadClientAvatar,
   handleUploadError,
 } from "../middlewares/upload.js";
+import { idParamSchema } from "../validations/common.js";
 import {
   createUserSchema,
   updateUserSchema,
@@ -89,59 +91,49 @@ router.get("/technicians", authRequired, requireRole("ADMIN"), async (_req, res)
   }
 });
 
-router.post("/technicians", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = createTechnicianSchema.safeParse(req.body);
+router.post(
+  "/technicians",
+  authRequired,
+  requireRole("ADMIN"),
+  validateBody(createTechnicianSchema),
+  async (req, res) => {
+    const { name, email, password } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
+    try {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing) {
+        return res.status(409).json({ message: "E-mail já cadastrado" });
+      }
 
-  const { name, email, password } = parsed.data;
+      const passwordHash = await bcrypt.hash(password, 10);
 
-  try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ message: "E-mail já cadastrado" });
-    }
+      const { user, availability } = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: { name, email, passwordHash, role: "TECNICO" },
+          select: userPublicSelect,
+        });
 
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const { user, availability } = await prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: { name, email, passwordHash, role: "TECNICO" },
-        select: userPublicSelect,
+        const slots = await applyDefaultsToTechnician(created.id, tx);
+        return { user: created, availability: slots };
       });
 
-      const slots = await applyDefaultsToTechnician(created.id, tx);
-      return { user: created, availability: slots };
-    });
-
-    return res.status(201).json({ user, availability });
-  } catch (error) {
-    console.error("create technician error:", error);
-    return res.status(500).json({ message: "Erro ao criar técnico" });
+      return res.status(201).json({ user, availability });
+    } catch (error) {
+      console.error("create technician error:", error);
+      return res.status(500).json({ message: "Erro ao criar técnico" });
+    }
   }
-});
+);
 
 router.patch(
   "/technicians/:id/password",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(changePasswordSchema),
   async (req, res) => {
-    const parsed = changePasswordSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { password } = parsed.data;
+    const { password } = req.body;
 
     try {
       const user = await prisma.user.findUnique({ where: { id } });
@@ -173,6 +165,7 @@ router.patch(
   "/technicians/:id/avatar",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   (req, res, next) => {
     uploadTechnicianAvatar(req, res, (error) => {
       if (error) return handleUploadError(error, req, res, next);
@@ -234,6 +227,7 @@ router.get(
   "/technicians/:id/availability",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   async (req, res) => {
     const { id } = req.params;
 
@@ -266,6 +260,7 @@ router.post(
   "/technicians/:id/availability/apply-defaults",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   async (req, res) => {
     const { id } = req.params;
 
@@ -300,19 +295,11 @@ router.put(
   "/technicians/:id/availability",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateAvailabilitySchema),
   async (req, res) => {
-    const parsed = updateAvailabilitySchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-        formErrors: parsed.error.flatten().formErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { slots } = parsed.data;
+    const { slots } = req.body;
 
     try {
       const user = await prisma.user.findUnique({ where: { id } });
@@ -360,19 +347,11 @@ router.patch(
   "/technicians/:id",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateTechnicianSchema),
   async (req, res) => {
-    const parsed = updateTechnicianSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-        formErrors: parsed.error.flatten().formErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { name, email, role } = parsed.data;
+    const { name, email, role } = req.body;
 
     try {
       const user = await prisma.user.findUnique({ where: { id } });
@@ -425,42 +404,40 @@ router.get("/clients", authRequired, requireRole("ADMIN"), async (_req, res) => 
   }
 });
 
-router.post("/clients", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = createClientSchema.safeParse(req.body);
+router.post(
+  "/clients",
+  authRequired,
+  requireRole("ADMIN"),
+  validateBody(createClientSchema),
+  async (req, res) => {
+    const { name, email, password } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
+    try {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing) {
+        return res.status(409).json({ message: "E-mail já cadastrado" });
+      }
 
-  const { name, email, password } = parsed.data;
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await prisma.user.create({
+        data: { name, email, passwordHash, role: "CLIENTE" },
+        select: userPublicSelect,
+      });
 
-  try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ message: "E-mail já cadastrado" });
+      return res.status(201).json({ user });
+    } catch (error) {
+      console.error("create client error:", error);
+      return res.status(500).json({ message: "Erro ao criar cliente" });
     }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
-      data: { name, email, passwordHash, role: "CLIENTE" },
-      select: userPublicSelect,
-    });
-
-    return res.status(201).json({ user });
-  } catch (error) {
-    console.error("create client error:", error);
-    return res.status(500).json({ message: "Erro ao criar cliente" });
   }
-});
+);
 
 router.patch(
   "/clients/:id/avatar",
   authRequired,
   rejectTechnicianClientChange,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   (req, res, next) => {
     uploadClientAvatar(req, res, (error) => {
       if (error) return handleUploadError(error, req, res, next);
@@ -523,19 +500,11 @@ router.patch(
   authRequired,
   rejectTechnicianClientChange,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateClientSchema),
   async (req, res) => {
-    const parsed = updateClientSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-        formErrors: parsed.error.flatten().formErrors,
-      });
-    }
-
     const { id } = req.params;
-    const { name, email, password, role } = parsed.data;
+    const { name, email, password, role } = req.body;
 
     try {
       const user = await prisma.user.findUnique({ where: { id } });
@@ -580,6 +549,7 @@ router.delete(
   "/clients/:id",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   async (req, res) => {
     const { id } = req.params;
 
@@ -624,129 +594,128 @@ router.get("/", authRequired, requireRole("ADMIN"), async (_req, res) => {
   }
 });
 
-router.post("/", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = createUserSchema.safeParse(req.body);
+router.post(
+  "/",
+  authRequired,
+  requireRole("ADMIN"),
+  validateBody(createUserSchema),
+  async (req, res) => {
+    const { name, email, password, role } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
-
-  const { name, email, password, role } = parsed.data;
-
-  try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ message: "E-mail já cadastrado" });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
-      data: { name, email, passwordHash, role },
-    });
-
-    return res.status(201).json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatarUrl: user.avatarUrl,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      },
-    });
-  } catch (error) {
-    console.error("create user error:", error);
-    return res.status(500).json({ message: "Erro ao criar usuário" });
-  }
-});
-
-router.patch("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = updateUserSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-      formErrors: parsed.error.flatten().formErrors,
-    });
-  }
-
-  const { id } = req.params;
-  const { name, email, password, role } = parsed.data;
-
-  try {
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      return res.status(404).json({ message: "Usuário não encontrado" });
-    }
-
-    if (user.role !== "ADMIN") {
-      return res.status(400).json({ message: "Este endpoint edita apenas admins" });
-    }
-
-    if (email && email !== user.email) {
-      const emailTaken = await prisma.user.findUnique({ where: { email } });
-      if (emailTaken) {
+    try {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing) {
         return res.status(409).json({ message: "E-mail já cadastrado" });
       }
-    }
 
-    // Impede rebaixar o próprio admin logado (evita se auto-bloquear)
-    if (role && role !== "ADMIN" && req.user.sub === id) {
-      return res.status(400).json({
-        message: "Você não pode remover o próprio perfil ADMIN",
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await prisma.user.create({
+        data: { name, email, passwordHash, role },
       });
+
+      return res.status(201).json({
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          avatarUrl: user.avatarUrl,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
+      });
+    } catch (error) {
+      console.error("create user error:", error);
+      return res.status(500).json({ message: "Erro ao criar usuário" });
     }
-
-    const data = {};
-    if (name !== undefined) data.name = name;
-    if (email !== undefined) data.email = email;
-    if (role !== undefined) data.role = role;
-    if (password !== undefined) {
-      data.passwordHash = await bcrypt.hash(password, 10);
-    }
-
-    const updated = await prisma.user.update({
-      where: { id },
-      data,
-      select: userPublicSelect,
-    });
-
-    return res.json({ user: updated });
-  } catch (error) {
-    console.error("update admin error:", error);
-    return res.status(500).json({ message: "Erro ao atualizar admin" });
   }
-});
+);
 
-router.delete("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const { id } = req.params;
+router.patch(
+  "/:id",
+  authRequired,
+  requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateUserSchema),
+  async (req, res) => {
+    const { id } = req.params;
+    const { name, email, password, role } = req.body;
 
-  try {
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      return res.status(404).json({ message: "Usuário não encontrado" });
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "ADMIN") {
+        return res.status(400).json({ message: "Este endpoint edita apenas admins" });
+      }
+
+      if (email && email !== user.email) {
+        const emailTaken = await prisma.user.findUnique({ where: { email } });
+        if (emailTaken) {
+          return res.status(409).json({ message: "E-mail já cadastrado" });
+        }
+      }
+
+      if (role && role !== "ADMIN" && req.user.sub === id) {
+        return res.status(400).json({
+          message: "Você não pode remover o próprio perfil ADMIN",
+        });
+      }
+
+      const data = {};
+      if (name !== undefined) data.name = name;
+      if (email !== undefined) data.email = email;
+      if (role !== undefined) data.role = role;
+      if (password !== undefined) {
+        data.passwordHash = await bcrypt.hash(password, 10);
+      }
+
+      const updated = await prisma.user.update({
+        where: { id },
+        data,
+        select: userPublicSelect,
+      });
+
+      return res.json({ user: updated });
+    } catch (error) {
+      console.error("update admin error:", error);
+      return res.status(500).json({ message: "Erro ao atualizar admin" });
     }
-
-    if (user.role !== "ADMIN") {
-      return res.status(400).json({ message: "Este endpoint remove apenas admins" });
-    }
-
-    if (req.user.sub === id) {
-      return res.status(400).json({ message: "Você não pode remover a própria conta" });
-    }
-
-    await prisma.user.delete({ where: { id } });
-
-    return res.status(200).json({ message: "Admin removido" });
-  } catch (error) {
-    console.error("delete admin error:", error);
-    return res.status(500).json({ message: "Erro ao remover admin" });
   }
-});
+);
+
+router.delete(
+  "/:id",
+  authRequired,
+  requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const user = await prisma.user.findUnique({ where: { id } });
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+
+      if (user.role !== "ADMIN") {
+        return res.status(400).json({ message: "Este endpoint remove apenas admins" });
+      }
+
+      if (req.user.sub === id) {
+        return res.status(400).json({ message: "Você não pode remover a própria conta" });
+      }
+
+      await prisma.user.delete({ where: { id } });
+
+      return res.status(200).json({ message: "Admin removido" });
+    } catch (error) {
+      console.error("delete admin error:", error);
+      return res.status(500).json({ message: "Erro ao remover admin" });
+    }
+  }
+);
 
 export default router;

@@ -5,6 +5,7 @@ import {
   sortAvailability,
 } from "../lib/availability.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import { validateBody } from "../middlewares/validate.js";
 import { updateAvailabilitySchema } from "../validations/auth.js";
 
 const router = Router();
@@ -22,45 +23,41 @@ router.get("/defaults", authRequired, requireRole("ADMIN"), async (_req, res) =>
   }
 });
 
-router.put("/defaults", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = updateAvailabilitySchema.safeParse(req.body);
+router.put(
+  "/defaults",
+  authRequired,
+  requireRole("ADMIN"),
+  validateBody(updateAvailabilitySchema),
+  async (req, res) => {
+    const { slots } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-      formErrors: parsed.error.flatten().formErrors,
-    });
-  }
+    try {
+      const availability = await prisma.$transaction(async (tx) => {
+        await tx.defaultAvailability.deleteMany();
 
-  const { slots } = parsed.data;
+        if (slots.length === 0) {
+          return [];
+        }
 
-  try {
-    const availability = await prisma.$transaction(async (tx) => {
-      await tx.defaultAvailability.deleteMany();
+        await tx.defaultAvailability.createMany({
+          data: slots.map((slot) => ({
+            weekDay: slot.weekDay,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+          })),
+        });
 
-      if (slots.length === 0) {
-        return [];
-      }
-
-      await tx.defaultAvailability.createMany({
-        data: slots.map((slot) => ({
-          weekDay: slot.weekDay,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-        })),
+        return tx.defaultAvailability.findMany({
+          select: availabilitySelect,
+        });
       });
 
-      return tx.defaultAvailability.findMany({
-        select: availabilitySelect,
-      });
-    });
-
-    return res.json({ availability: sortAvailability(availability) });
-  } catch (error) {
-    console.error("update default availability error:", error);
-    return res.status(500).json({ message: "Erro ao atualizar horários padrão" });
+      return res.json({ availability: sortAvailability(availability) });
+    } catch (error) {
+      console.error("update default availability error:", error);
+      return res.status(500).json({ message: "Erro ao atualizar horários padrão" });
+    }
   }
-});
+);
 
 export default router;

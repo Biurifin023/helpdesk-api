@@ -1,6 +1,8 @@
 import { Router } from "express";
 import prisma from "../lib/prisma.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import { validateBody, validateParams } from "../middlewares/validate.js";
+import { idParamSchema } from "../validations/common.js";
 import {
   createServiceSchema,
   updateServiceSchema,
@@ -32,34 +34,32 @@ router.get("/", authRequired, requireRole("ADMIN"), async (_req, res) => {
   }
 });
 
-router.post("/", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = createServiceSchema.safeParse(req.body);
+router.post(
+  "/",
+  authRequired,
+  requireRole("ADMIN"),
+  validateBody(createServiceSchema),
+  async (req, res) => {
+    const { name, price, active } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
+    try {
+      const service = await prisma.service.create({
+        data: { name, price, active },
+      });
+
+      return res.status(201).json({ service: publicService(service) });
+    } catch (error) {
+      console.error("create service error:", error);
+      return res.status(500).json({ message: "Erro ao criar serviço" });
+    }
   }
-
-  const { name, price, active } = parsed.data;
-
-  try {
-    const service = await prisma.service.create({
-      data: { name, price, active },
-    });
-
-    return res.status(201).json({ service: publicService(service) });
-  } catch (error) {
-    console.error("create service error:", error);
-    return res.status(500).json({ message: "Erro ao criar serviço" });
-  }
-});
+);
 
 router.patch(
   "/:id/deactivate",
   authRequired,
   requireRole("ADMIN"),
+  validateParams(idParamSchema),
   async (req, res) => {
     const { id } = req.params;
 
@@ -89,41 +89,38 @@ router.patch(
   }
 );
 
-router.patch("/:id", authRequired, requireRole("ADMIN"), async (req, res) => {
-  const parsed = updateServiceSchema.safeParse(req.body);
+router.patch(
+  "/:id",
+  authRequired,
+  requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  validateBody(updateServiceSchema),
+  async (req, res) => {
+    const { id } = req.params;
+    const { name, price, active } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-      formErrors: parsed.error.flatten().formErrors,
-    });
-  }
+    try {
+      const existing = await prisma.service.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: "Serviço não encontrado" });
+      }
 
-  const { id } = req.params;
-  const { name, price, active } = parsed.data;
+      const data = {};
+      if (name !== undefined) data.name = name;
+      if (price !== undefined) data.price = price;
+      if (active !== undefined) data.active = active;
 
-  try {
-    const existing = await prisma.service.findUnique({ where: { id } });
-    if (!existing) {
-      return res.status(404).json({ message: "Serviço não encontrado" });
+      const service = await prisma.service.update({
+        where: { id },
+        data,
+      });
+
+      return res.json({ service: publicService(service) });
+    } catch (error) {
+      console.error("update service error:", error);
+      return res.status(500).json({ message: "Erro ao atualizar serviço" });
     }
-
-    const data = {};
-    if (name !== undefined) data.name = name;
-    if (price !== undefined) data.price = price;
-    if (active !== undefined) data.active = active;
-
-    const service = await prisma.service.update({
-      where: { id },
-      data,
-    });
-
-    return res.json({ service: publicService(service) });
-  } catch (error) {
-    console.error("update service error:", error);
-    return res.status(500).json({ message: "Erro ao atualizar serviço" });
   }
-});
+);
 
 export default router;

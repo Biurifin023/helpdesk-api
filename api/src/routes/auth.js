@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
 import { signToken } from "../lib/jwt.js";
 import { authRequired, requireRole } from "../middlewares/auth.js";
+import { validateBody } from "../middlewares/validate.js";
 import {
   loginSchema,
   registerSchema,
@@ -21,57 +22,42 @@ function publicUser(user) {
   };
 }
 
-router.post("/register", async (req, res) => {
-  const parsed = registerSchema.safeParse(req.body);
+router.post(
+  "/register",
+  validateBody(registerSchema),
+  async (req, res) => {
+    const { name, email, password } = req.body;
 
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
+    try {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing) {
+        return res.status(409).json({ message: "E-mail já cadastrado" });
+      }
 
-  const { name, email, password } = parsed.data;
+      const passwordHash = await bcrypt.hash(password, 10);
+      const user = await prisma.user.create({
+        data: { name, email, passwordHash, role: "CLIENTE" },
+      });
 
-  try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ message: "E-mail já cadastrado" });
+      const token = signToken({
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+      });
+
+      return res.status(201).json({
+        token,
+        user: publicUser(user),
+      });
+    } catch (error) {
+      console.error("register error:", error);
+      return res.status(500).json({ message: "Erro ao cadastrar usuário" });
     }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
-      data: { name, email, passwordHash, role: "CLIENTE" },
-    });
-
-
-    const token = signToken({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
-
-    return res.status(201).json({
-      token,
-      user: publicUser(user),
-    });
-  } catch (error) {
-    console.error("register error:", error);
-    return res.status(500).json({ message: "Erro ao cadastrar usuário" });
   }
-});
+);
 
-router.post("/login", async (req, res) => {
-  const parsed = loginSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    return res.status(400).json({
-      message: "Dados inválidos",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
-
-  const { email, password } = parsed.data;
+router.post("/login", validateBody(loginSchema), async (req, res) => {
+  const { email, password } = req.body;
 
   try {
     const user = await prisma.user.findUnique({ where: { email } });
@@ -121,18 +107,9 @@ router.patch(
   "/password",
   authRequired,
   requireRole("TECNICO"),
+  validateBody(changeOwnPasswordSchema),
   async (req, res) => {
-    const parsed = changeOwnPasswordSchema.safeParse(req.body);
-
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Dados inválidos",
-        errors: parsed.error.flatten().fieldErrors,
-        formErrors: parsed.error.flatten().formErrors,
-      });
-    }
-
-    const { currentPassword, newPassword } = parsed.data;
+    const { currentPassword, newPassword } = req.body;
 
     try {
       const user = await prisma.user.findUnique({
@@ -159,7 +136,7 @@ router.patch(
       console.error("change own password error:", error);
       return res.status(500).json({ message: "Erro ao alterar senha" });
     }
-  },
+  }
 );
 
 export default router;
