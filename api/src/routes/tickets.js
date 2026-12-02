@@ -70,6 +70,13 @@ function rejectTechnicianTicketCreate(req, res, next) {
   return next();
 }
 
+function ticketVisibilityWhere(user) {
+  if (user.role === "ADMIN") return {};
+  if (user.role === "TECNICO") return { technicianId: user.sub };
+  if (user.role === "CLIENTE") return { clientId: user.sub };
+  return null;
+}
+
 function publicTicket(ticket) {
   return {
     id: ticket.id,
@@ -108,7 +115,7 @@ router.get(
   async (req, res) => {
     try {
       const tickets = await prisma.ticket.findMany({
-        where: { technicianId: req.user.sub },
+        where: ticketVisibilityWhere(req.user),
         include: ticketInclude,
         orderBy: { createdAt: "desc" },
       });
@@ -124,6 +131,7 @@ router.get(
 router.get("/all", authRequired, requireRole("ADMIN"), async (_req, res) => {
   try {
     const tickets = await prisma.ticket.findMany({
+      where: ticketVisibilityWhere(_req.user),
       include: ticketInclude,
       orderBy: { createdAt: "desc" },
     });
@@ -135,20 +143,58 @@ router.get("/all", authRequired, requireRole("ADMIN"), async (_req, res) => {
   }
 });
 
-router.get("/", authRequired, requireRole("CLIENTE"), async (req, res) => {
-  try {
-    const tickets = await prisma.ticket.findMany({
-      where: { clientId: req.user.sub },
-      include: ticketInclude,
-      orderBy: { createdAt: "desc" },
-    });
+router.get(
+  "/",
+  authRequired,
+  requireRole("ADMIN", "TECNICO", "CLIENTE"),
+  async (req, res) => {
+    const where = ticketVisibilityWhere(req.user);
+    if (!where) {
+      return res.status(403).json({ message: "Sem permissão" });
+    }
 
-    return res.json({ tickets: tickets.map(publicTicket) });
-  } catch (error) {
-    console.error("list client tickets error:", error);
-    return res.status(500).json({ message: "Erro ao listar chamados" });
+    try {
+      const tickets = await prisma.ticket.findMany({
+        where,
+        include: ticketInclude,
+        orderBy: { createdAt: "desc" },
+      });
+
+      return res.json({ tickets: tickets.map(publicTicket) });
+    } catch (error) {
+      console.error("list tickets error:", error);
+      return res.status(500).json({ message: "Erro ao listar chamados" });
+    }
   }
-});
+);
+
+router.get(
+  "/:id",
+  authRequired,
+  requireRole("ADMIN", "TECNICO", "CLIENTE"),
+  async (req, res) => {
+    const where = ticketVisibilityWhere(req.user);
+    if (!where) {
+      return res.status(403).json({ message: "Sem permissão" });
+    }
+
+    try {
+      const ticket = await prisma.ticket.findFirst({
+        where: { id: req.params.id, ...where },
+        include: ticketInclude,
+      });
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Chamado não encontrado" });
+      }
+
+      return res.json({ ticket: publicTicket(ticket) });
+    } catch (error) {
+      console.error("get ticket error:", error);
+      return res.status(500).json({ message: "Erro ao buscar chamado" });
+    }
+  }
+);
 
 router.post(
   "/",
