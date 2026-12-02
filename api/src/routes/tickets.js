@@ -4,6 +4,7 @@ import { authRequired, requireRole } from "../middlewares/auth.js";
 import {
   createTicketSchema,
   addTicketAdditionalServiceSchema,
+  updateTicketStatusSchema,
 } from "../validations/tickets.js";
 
 const router = Router();
@@ -247,6 +248,53 @@ router.post(
     } catch (error) {
       console.error("add ticket additional service error:", error);
       return res.status(500).json({ message: "Erro ao adicionar serviço ao chamado" });
+    }
+  }
+);
+
+router.patch(
+  "/:id/status",
+  authRequired,
+  requireRole("TECNICO", "ADMIN"),
+  async (req, res) => {
+    const parsed = updateTicketStatusSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: "Dados inválidos",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { id } = req.params;
+    const { status } = parsed.data;
+
+    try {
+      const ticket = await prisma.ticket.findUnique({ where: { id } });
+      if (!ticket) {
+        return res.status(404).json({ message: "Chamado não encontrado" });
+      }
+
+      if (req.user.role === "TECNICO" && ticket.technicianId !== req.user.sub) {
+        return res.status(403).json({
+          message: "Só o técnico atribuído pode alterar o status",
+        });
+      }
+
+      if (ticket.status === status) {
+        return res.status(400).json({ message: "Chamado já está com este status" });
+      }
+
+      const updatedTicket = await prisma.ticket.update({
+        where: { id },
+        data: { status },
+        include: ticketInclude,
+      });
+
+      return res.json({ ticket: publicTicket(updatedTicket) });
+    } catch (error) {
+      console.error("update ticket status error:", error);
+      return res.status(500).json({ message: "Erro ao alterar status do chamado" });
     }
   }
 );

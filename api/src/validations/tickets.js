@@ -16,3 +16,10 @@ export const createTicketSchema = z.object({
 export const addTicketAdditionalServiceSchema = z.object({
   serviceId: z.string().min(1, "Serviço é obrigatório"),
 });
+
+export const updateTicketStatusSchema = z.object({
+  status: z.enum(["OPEN", "IN_PROGRESS", "DONE"], {
+    error:
+      "Status deve ser OPEN (Aberto), IN_PROGRESS (Em atendimento) ou DONE (Encerrado)",
+  }),
+});
