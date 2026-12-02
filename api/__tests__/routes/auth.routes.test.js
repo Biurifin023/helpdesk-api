@@ -126,4 +126,62 @@ describe("Autenticação", () => {
       expect(res.status).toBe(401);
     });
   });
+
+  describe("PATCH /auth/profile", () => {
+    it("atualiza nome do cliente", async () => {
+      const token = signToken({
+        sub: "cli_1",
+        email: "cliente@email.com",
+        role: "CLIENTE",
+      });
+
+      prisma.user.findUnique.mockResolvedValue({
+        id: "cli_1",
+        name: "Cliente",
+        email: "cliente@email.com",
+        role: "CLIENTE",
+        avatarUrl: null,
+      });
+      prisma.user.update.mockResolvedValue({
+        id: "cli_1",
+        name: "Cliente Editado",
+        email: "cliente@email.com",
+        role: "CLIENTE",
+        avatarUrl: null,
+      });
+
+      const res = await request(app)
+        .patch("/auth/profile")
+        .set(authHeader(token))
+        .send({ name: "Cliente Editado" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.user.name).toBe("Cliente Editado");
+    });
+  });
+
+  describe("DELETE /auth/account", () => {
+    it("exclui a própria conta de cliente", async () => {
+      const token = signToken({
+        sub: "cli_1",
+        email: "cliente@email.com",
+        role: "CLIENTE",
+      });
+
+      prisma.user.findUnique.mockResolvedValue({
+        id: "cli_1",
+        role: "CLIENTE",
+        avatarUrl: null,
+      });
+      prisma.ticket.deleteMany.mockResolvedValue({ count: 1 });
+      prisma.user.delete.mockResolvedValue({ id: "cli_1" });
+
+      const res = await request(app)
+        .delete("/auth/account")
+        .set(authHeader(token));
+
+      expect(res.status).toBe(200);
+      expect(res.body.deletedTickets).toBe(1);
+    });
+  });
 });

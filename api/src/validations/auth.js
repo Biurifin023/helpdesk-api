@@ -107,6 +107,18 @@ export const changeOwnPasswordSchema = z
     path: ["newPassword"],
   });
 
+export const updateOwnProfileSchema = z
+  .object({
+    name: z
+      .string()
+      .min(3, "Nome deve ter pelo menos 3 caracteres")
+      .optional(),
+    email: z.string().email("E-mail inválido").optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Informe ao menos um campo para atualizar",
+  });
+
 export const createClientSchema = z.object({
   name: z
     .string()

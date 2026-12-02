@@ -231,12 +231,18 @@ router.patch(
 router.get(
   "/technicians/:id/availability",
   authRequired,
-  requireRole("ADMIN"),
+  requireRole("ADMIN", "TECNICO"),
   validateParams(idParamSchema),
   async (req, res) => {
     const { id } = req.params;
 
     try {
+      if (req.user.role === "TECNICO" && req.user.sub !== id) {
+        return res.status(403).json({
+          message: "Técnico só pode consultar a própria disponibilidade",
+        });
+      }
+
       const user = await prisma.user.findUnique({ where: { id } });
       if (!user) {
         return res.status(404).json({ message: "Usuário não encontrado" });

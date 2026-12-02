@@ -16,39 +16,40 @@ const TECHNICIANS = [
     name: "Ana Souza",
     email: "ana.tecnico@email.com",
     password: "123456",
-    slots: WORK_DAYS.map((weekDay) => ({
-      weekDay,
-      startTime: "08:00",
-      endTime: "12:00",
-    })),
-  },
-  {
-    name: "Bruno Lima",
-    email: "bruno.tecnico@email.com",
-    password: "123456",
-    slots: WORK_DAYS.map((weekDay) => ({
-      weekDay,
-      startTime: "13:00",
-      endTime: "17:00",
-    })),
-  },
-  {
-    name: "Carla Mendes",
-    email: "carla.tecnico@email.com",
-    password: "123456",
+    // Técnico 1: 08h–12h e 14h–18h
     slots: WORK_DAYS.flatMap((weekDay) => [
       { weekDay, startTime: "08:00", endTime: "12:00" },
       { weekDay, startTime: "14:00", endTime: "18:00" },
     ]),
   },
+  {
+    name: "Bruno Lima",
+    email: "bruno.tecnico@email.com",
+    password: "123456",
+    // Técnico 2: 10h–14h e 16h–20h
+    slots: WORK_DAYS.flatMap((weekDay) => [
+      { weekDay, startTime: "10:00", endTime: "14:00" },
+      { weekDay, startTime: "16:00", endTime: "20:00" },
+    ]),
+  },
+  {
+    name: "Carla Mendes",
+    email: "carla.tecnico@email.com",
+    password: "123456",
+    // Técnico 3: 12h–16h e 18h–22h
+    slots: WORK_DAYS.flatMap((weekDay) => [
+      { weekDay, startTime: "12:00", endTime: "16:00" },
+      { weekDay, startTime: "18:00", endTime: "22:00" },
+    ]),
+  },
 ];
 
 const SERVICES = [
-  { name: "Instalação de software", price: 180, active: true },
-  { name: "Manutenção de hardware", price: 120, active: true },
-  { name: "Suporte de rede", price: 150, active: true },
-  { name: "Recuperação de dados", price: 250, active: true },
-  { name: "Configuração de e-mail", price: 80, active: true },
+  { name: "Instalação e atualização de softwares", price: 180, active: true },
+  { name: "Instalação e atualização de hardwares", price: 120, active: true },
+  { name: "Diagnóstico e remoção de vírus", price: 150, active: true },
+  { name: "Suporte a impressoras", price: 90, active: true },
+  { name: "Backup e recuperação de dados", price: 250, active: true },
 ];
 
 async function ensureDefaultAvailability() {
