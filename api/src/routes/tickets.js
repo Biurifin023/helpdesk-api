@@ -56,15 +56,6 @@ const ticketInclude = {
   },
 };
 
-function rejectClientTicketChange(message) {
-  return (req, res, next) => {
-    if (req.user.role === "CLIENTE") {
-      return res.status(403).json({ message });
-    }
-    return next();
-  };
-}
-
 function rejectTechnicianTicketCreate(req, res, next) {
   if (req.user.role === "TECNICO") {
     return res.status(403).json({ message: "Técnico não pode criar chamados" });
@@ -346,27 +337,6 @@ router.patch(
       return res.status(500).json({ message: "Erro ao alterar status do chamado" });
     }
   }
-);
-
-router.put(
-  "/:id",
-  authRequired,
-  validateParams(idParamSchema),
-  rejectClientTicketChange("Cliente não pode editar um chamado após a criação")
-);
-
-router.patch(
-  "/:id",
-  authRequired,
-  validateParams(idParamSchema),
-  rejectClientTicketChange("Cliente não pode editar um chamado após a criação")
-);
-
-router.delete(
-  "/:id",
-  authRequired,
-  validateParams(idParamSchema),
-  rejectClientTicketChange("Cliente não pode excluir um chamado após a criação")
 );
 
 export default router;

@@ -96,6 +96,40 @@ router.patch(
 );
 
 router.patch(
+  "/:id/activate",
+  authRequired,
+  requireRole("ADMIN"),
+  validateParams(idParamSchema),
+  async (req, res) => {
+    const { id } = req.params;
+
+    try {
+      const existing = await prisma.service.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ message: "Serviço não encontrado" });
+      }
+
+      if (existing.active) {
+        return res.status(400).json({ message: "Serviço já está ativo" });
+      }
+
+      const service = await prisma.service.update({
+        where: { id },
+        data: { active: true },
+      });
+
+      return res.json({
+        message: "Serviço reativado",
+        service: publicService(service),
+      });
+    } catch (error) {
+      console.error("activate service error:", error);
+      return res.status(500).json({ message: "Erro ao reativar serviço" });
+    }
+  }
+);
+
+router.patch(
   "/:id",
   authRequired,
   requireRole("ADMIN"),

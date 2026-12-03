@@ -111,6 +111,30 @@ describe("Endpoints de usuários", () => {
   });
 
   describe("Cliente", () => {
+    it("lista técnicos para abrir chamado", async () => {
+      prisma.user.findMany.mockResolvedValue([
+        {
+          id: "tec_1",
+          name: "Ana Técnica",
+          email: "ana.tecnico@email.com",
+          role: "TECNICO",
+          avatarUrl: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
+
+      const res = await request(app)
+        .get("/users/technicians")
+        .set(authHeader(tokenFor("CLIENTE", "cli_1")));
+
+      expect(res.status).toBe(200);
+      expect(res.body.technicians).toHaveLength(1);
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { role: "TECNICO" } })
+      );
+    });
+
     it("cria cliente como admin", async () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({

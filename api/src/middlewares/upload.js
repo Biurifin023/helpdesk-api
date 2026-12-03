@@ -2,6 +2,32 @@ import fs from "node:fs";
 import path from "node:path";
 import multer from "multer";
 
+const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
+  "image/png",
+  "image/webp",
+]);
+
+function isAllowedImage(file) {
+  const ext = path.extname(file.originalname || "").toLowerCase();
+  const mime = (file.mimetype || "").toLowerCase();
+
+  if (ALLOWED_MIME_TYPES.has(mime)) return true;
+
+  // Alguns browsers/OS mandam mimetype vazio ou application/octet-stream
+  if (
+    (!mime || mime === "application/octet-stream") &&
+    ALLOWED_EXTENSIONS.includes(ext)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 function createAvatarUploader(folderName) {
   const destination = path.resolve("uploads", folderName);
   fs.mkdirSync(destination, { recursive: true });
@@ -12,16 +38,14 @@ function createAvatarUploader(folderName) {
     },
     filename: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
-      const safeExt = [".jpg", ".jpeg", ".png", ".webp"].includes(ext)
-        ? ext
-        : ".jpg";
-      cb(null, `${req.params.id}-${Date.now()}${safeExt}`);
+      const safeExt = ALLOWED_EXTENSIONS.includes(ext) ? ext : ".jpg";
+      const userId = req.params?.id || req.user?.sub || "user";
+      cb(null, `${userId}-${Date.now()}${safeExt}`);
     },
   });
 
   function fileFilter(_req, file, cb) {
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowed.includes(file.mimetype)) {
+    if (!isAllowedImage(file)) {
       return cb(new Error("Envie apenas imagens JPG, PNG ou WEBP"));
     }
     return cb(null, true);

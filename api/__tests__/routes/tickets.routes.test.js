@@ -173,15 +173,4 @@ describe("Endpoints de Chamados", () => {
     expect(res.status).toBe(403);
   });
 
-  it("cliente não edita chamado após criação", async () => {
-    const res = await request(app)
-      .patch("/tickets/tkt_1")
-      .set(authHeader(tokenFor("CLIENTE", "cli_1")))
-      .send({ title: "Novo título" });
-
-    expect(res.status).toBe(403);
-    expect(res.body.message).toBe(
-      "Cliente não pode editar um chamado após a criação"
-    );
-  });
 });

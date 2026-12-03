@@ -118,6 +118,31 @@ describe("Endpoints de Serviços", () => {
     expect(res.body.service.active).toBe(false);
   });
 
+  it("reativa serviço", async () => {
+    prisma.service.findUnique.mockResolvedValue({
+      id: "svc_1",
+      name: "Instalação",
+      price: 180,
+      active: false,
+    });
+    prisma.service.update.mockResolvedValue({
+      id: "svc_1",
+      name: "Instalação",
+      price: 180,
+      active: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await request(app)
+      .patch("/services/svc_1/activate")
+      .set(authHeader(adminToken()));
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Serviço reativado");
+    expect(res.body.service.active).toBe(true);
+  });
+
   it("atualiza serviço", async () => {
     prisma.service.findUnique.mockResolvedValue({
       id: "svc_1",
