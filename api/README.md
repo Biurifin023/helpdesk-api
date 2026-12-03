@@ -4,6 +4,13 @@ Backend do sistema **HelpDesk** — API REST responsável por autenticação, us
 
 O front-end (Next.js) fica na pasta `help-desk` e consome esta API.
 
+## Repositórios e deploys
+
+- Backend (este repo): https://github.com/Biurifin023/helpdesk-api
+- Frontend: https://github.com/Biurifin023/helpdesk-frontend
+- API: https://helpdesk-api-xeu1.onrender.com
+- App: https://helpdesk-frontend-phi-eight.vercel.app
+
 ## Tecnologias
 
 | Tecnologia | Uso |
