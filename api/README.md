@@ -149,3 +149,22 @@ npm test
 ```
 
 Os testes de rota usam Prisma mockado + JWT real (não precisam do banco ligado).
+
+## Deploy (produção)
+
+- **Plataforma:** [Render](https://render.com)
+- **URL pública da API:** [https://helpdesk-api-xeu1.onrender.com](https://helpdesk-api-xeu1.onrender.com)
+- **Health check:** [https://helpdesk-api-xeu1.onrender.com/health](https://helpdesk-api-xeu1.onrender.com/health)
+
+### Variáveis validadas em produção
+
+| Variável | Uso |
+|---|---|
+| `DATABASE_URL` | Connection string do PostgreSQL no Render |
+| `JWT_SECRET` | Assinatura dos tokens |
+| `JWT_EXPIRES_IN` | Validade do JWT (ex.: `8h`) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Conta admin criada no seed |
+| `PORT` | Definida automaticamente pelo Render |
+
+No serviço Docker do Render, use **Root Directory** = `api`.  
+Migrations (`prisma migrate deploy`) e seed rodam no start do container.
